@@ -1,4 +1,5 @@
 import { BarChart3, Mail, Sheet, ShieldCheck } from 'lucide-react';
+import heroImage from '../assets/images/warehouse_editorial_hero_1798438321730.jpg';
 
 interface SignedOutLandingProps {
   onSignIn: (mode?: 'user' | 'admin') => void;
@@ -7,7 +8,7 @@ interface SignedOutLandingProps {
   notice: string | null;
 }
 
-const HERO_IMAGE = '/src/assets/images/warehouse_editorial_hero_1798438321730.jpg';
+const HERO_IMAGE = heroImage;
 
 export function SignedOutLanding({
   onSignIn,
