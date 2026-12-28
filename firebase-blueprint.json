@@ -1,0 +1,498 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Application user profile, role assignment, login metadata, and status.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "User Google account email."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name shown in UI."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "manager", "staff", "viewer"],
+          "description": "RBAC role controlling stock and admin access."
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Department or warehouse unit."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether account is active."
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Most recent sign-in server timestamp."
+        },
+        "hasAppPassword": {
+          "type": "boolean",
+          "description": "Whether Admin configured an extra StockPulse app access password."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "department", "active", "createdAt", "updatedAt"]
+    },
+    "UserSecret": {
+      "title": "UserSecret",
+      "description": "Salted SHA-256 hash of a user's StockPulse app access password (never plaintext).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "passwordSalt": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128,
+          "description": "Random hex salt generated on password set."
+        },
+        "passwordHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 128,
+          "description": "Hex SHA-256 digest of salt:password."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Admin UID who set or reset the password."
+        },
+        "updatedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Admin display name who set or reset the password."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last password update server timestamp."
+        }
+      },
+      "required": ["uid", "passwordSalt", "passwordHash", "updatedByUid", "updatedByName", "updatedAt"]
+    },
+    "LoginLog": {
+      "title": "LoginLog",
+      "description": "Immutable sign-in audit trail for Admin monitoring.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Signed-in user UID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Signed-in user email."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Signed-in user display name."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "manager", "staff", "viewer"],
+          "description": "User role at sign-in."
+        },
+        "method": {
+          "type": "string",
+          "enum": ["GOOGLE", "APP_PASSWORD_UNLOCK"],
+          "description": "Authentication event type."
+        },
+        "deviceInfo": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Browser/platform summary."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of login event."
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "method", "deviceInfo", "createdAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Inventory SKU master record with real-time stock level and unit cost.",
+      "type": "object",
+      "properties": {
+        "sku": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[A-Za-z0-9\\-_]+$",
+          "description": "Unique product SKU code."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Product name."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Inventory category."
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "description": "Counting unit (e.g., ชิ้น, กล่อง, ลัง)."
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Current on-hand quantity (>= 0)."
+        },
+        "minStock": {
+          "type": "number",
+          "description": "Low-stock reorder threshold (>= 0)."
+        },
+        "unitCost": {
+          "type": "number",
+          "description": "Unit purchase cost in THB (>= 0)."
+        },
+        "supplier": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Supplier or vendor name."
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Warehouse shelf or zone."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Active catalog visibility flag."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name or email of last updater."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        }
+      },
+      "required": [
+        "sku",
+        "name",
+        "category",
+        "unit",
+        "quantity",
+        "minStock",
+        "unitCost",
+        "supplier",
+        "location",
+        "isActive",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StockMovement": {
+      "title": "StockMovement",
+      "description": "Immutable stock movement audit log for IN, OUT, and ADJUST events.",
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Referenced product document ID."
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Product SKU snapshot."
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Product name snapshot."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Product category snapshot."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["IN", "OUT", "ADJUST"],
+          "description": "Movement type."
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Positive delta quantity (>= 0)."
+        },
+        "unitCost": {
+          "type": "number",
+          "description": "Unit cost snapshot in THB (>= 0)."
+        },
+        "totalValue": {
+          "type": "number",
+          "description": "Computed transaction value in THB (>= 0)."
+        },
+        "previousQty": {
+          "type": "number",
+          "description": "On-hand quantity before transaction."
+        },
+        "newQty": {
+          "type": "number",
+          "description": "On-hand quantity after transaction."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Reference note, PO number, or reason."
+        },
+        "recordedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of operator."
+        },
+        "recordedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Operator display name."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of movement."
+        }
+      },
+      "required": [
+        "productId",
+        "sku",
+        "productName",
+        "category",
+        "type",
+        "quantity",
+        "unitCost",
+        "totalValue",
+        "previousQty",
+        "newQty",
+        "note",
+        "recordedByUid",
+        "recordedByName",
+        "createdAt"
+      ]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "System configuration for alert recipients, daily Gmail schedule, KPI budget, and Google Sheets sync.",
+      "type": "object",
+      "properties": {
+        "companyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Organization or warehouse name."
+        },
+        "alertRecipients": {
+          "type": "array",
+          "description": "Bounded list (max 10) of executive/manager email addresses."
+        },
+        "dailyReportEnabled": {
+          "type": "boolean",
+          "description": "Enable scheduled daily summary reminder."
+        },
+        "dailyReportTime": {
+          "type": "string",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "maxLength": 5,
+          "description": "HH:mm 24-hour time for daily Gmail report."
+        },
+        "monthlyBudget": {
+          "type": "number",
+          "description": "Monthly stock procurement budget in THB."
+        },
+        "spreadsheetId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Connected Google Sheets spreadsheet ID."
+        },
+        "spreadsheetUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "URL to connected Google Sheet."
+        },
+        "lastDailyReportDate": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "YYYY-MM-DD of the most recent daily summary sent."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Last admin who updated settings."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "companyName",
+        "alertRecipients",
+        "dailyReportEnabled",
+        "dailyReportTime",
+        "monthlyBudget",
+        "spreadsheetId",
+        "spreadsheetUrl",
+        "lastDailyReportDate",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "ReportLog": {
+      "title": "ReportLog",
+      "description": "Log of Gmail alert emails, daily summaries, and Google Sheets sync runs.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["OUT_OF_STOCK_ALERT", "LOW_STOCK_ALERT", "DAILY_SUMMARY", "SHEETS_SYNC"],
+          "description": "Type of notification or export event."
+        },
+        "recipients": {
+          "type": "array",
+          "description": "Bounded list (max 10) of recipient emails or sheet label."
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Email subject or sync title."
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Short summary of report contents."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["SENT", "FAILED"],
+          "description": "Delivery status."
+        },
+        "sentByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of sender."
+        },
+        "sentByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of sender."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of log entry."
+        }
+      },
+      "required": [
+        "type",
+        "recipients",
+        "subject",
+        "summary",
+        "status",
+        "sentByUid",
+        "sentByName",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles and RBAC role assignments (owner/admin readable)."
+    },
+    "/userSecrets/{userId}": {
+      "schema": { "$ref": "#/entities/UserSecret" },
+      "description": "Salted SHA-256 hashes of StockPulse app access passwords (owner/admin readable, admin writable)."
+    },
+    "/loginLogs/{logId}": {
+      "schema": { "$ref": "#/entities/LoginLog" },
+      "description": "Audit log of every user sign-in event (name, email, role, device, timestamp) readable by admin only."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Master product inventory items with live quantities and unit costs."
+    },
+    "/movements/{movementId}": {
+      "schema": { "$ref": "#/entities/StockMovement" },
+      "description": "Stock movement audit trail (IN / OUT / ADJUST). Non-admins may only create OUT movements."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Organization notification, budget, daily schedule, and Google Sheets sync configuration."
+    },
+    "/reportLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ReportLog" },
+      "description": "Audit log for sent Gmail alerts, daily stock reports, and Sheets sync actions."
+    }
+  }
+}

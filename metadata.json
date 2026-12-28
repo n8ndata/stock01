@@ -1,0 +1,6 @@
+{
+  "name": "StockPulse — ระบบจัดการสต็อกและวิเคราะห์ KPI เรียลไทม์",
+  "description": "เว็บแอปบันทึกข้อมูลสต็อกแบบเรียลไทม์ แดชบอร์ดกราฟ แจ้งเตือนสินค้าใกล้หมดและหมดสต็อกผ่าน Gmail ซิงก์รายงานลง Google Sheets พร้อมรายงาน KPI ผู้บริหารและระบบหลังบ้าน Admin Panel ฟรี",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

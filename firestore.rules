@@ -1,0 +1,385 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Primitive Helpers ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'sarawut193543@gmail.com';
+    }
+
+    function userDocPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function hasUserDoc() {
+      return isVerified() && exists(userDocPath(request.auth.uid));
+    }
+
+    function myUserData() {
+      return get(userDocPath(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin();
+    }
+
+    function isActiveMember() {
+      return isAdmin()
+        || (hasUserDoc() && myUserData().active == true);
+    }
+
+    function isValidRole(role) {
+      return role is string && role in ['admin', 'manager', 'staff', 'viewer'];
+    }
+
+    function isValidStringList(list, maxLen) {
+      return list is list
+        && list.size() <= maxLen
+        && (list.size() == 0 || (list[0] is string && list[0].size() <= 160));
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidUserProfile(data, targetUid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'department', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'role', 'department', 'active',
+          'lastLoginAt', 'hasAppPassword', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == targetUid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && isValidRole(data.role)
+        && data.department is string && data.department.size() <= 80
+        && data.active is bool
+        && (!('lastLoginAt' in data) || data.lastLoginAt is timestamp)
+        && (!('hasAppPassword' in data) || data.hasAppPassword is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserSecret(data, targetUid) {
+      return data.keys().hasAll(['uid', 'passwordSalt', 'passwordHash', 'updatedByUid', 'updatedByName', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'passwordSalt', 'passwordHash', 'updatedByUid', 'updatedByName', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == targetUid
+        && data.passwordSalt is string && data.passwordSalt.size() >= 16 && data.passwordSalt.size() <= 128
+        && data.passwordHash is string && data.passwordHash.size() >= 64 && data.passwordHash.size() <= 128
+        && isValidId(data.updatedByUid)
+        && data.updatedByName is string && data.updatedByName.size() >= 1 && data.updatedByName.size() <= 120
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLoginLog(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'method', 'deviceInfo', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'method', 'deviceInfo', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && isValidRole(data.role)
+        && data.method is string && data.method in ['GOOGLE', 'APP_PASSWORD_UNLOCK']
+        && data.deviceInfo is string && data.deviceInfo.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'sku', 'name', 'category', 'unit', 'quantity', 'minStock',
+          'unitCost', 'supplier', 'location', 'isActive', 'updatedBy',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sku', 'name', 'category', 'unit', 'quantity', 'minStock',
+          'unitCost', 'supplier', 'location', 'isActive', 'updatedBy',
+          'createdAt', 'updatedAt'
+        ])
+        && data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 40 && data.sku.matches('^[A-Za-z0-9\\-_]+$')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30
+        && data.quantity is number && data.quantity >= 0 && data.quantity <= 100000000
+        && data.minStock is number && data.minStock >= 0 && data.minStock <= 100000000
+        && data.unitCost is number && data.unitCost >= 0 && data.unitCost <= 100000000
+        && data.supplier is string && data.supplier.size() <= 120
+        && data.location is string && data.location.size() <= 80
+        && data.isActive is bool
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMovement(data) {
+      return data.keys().hasAll([
+          'productId', 'sku', 'productName', 'category', 'type', 'quantity',
+          'unitCost', 'totalValue', 'previousQty', 'newQty', 'note',
+          'recordedByUid', 'recordedByName', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'productId', 'sku', 'productName', 'category', 'type', 'quantity',
+          'unitCost', 'totalValue', 'previousQty', 'newQty', 'note',
+          'recordedByUid', 'recordedByName', 'createdAt'
+        ])
+        && isValidId(data.productId)
+        && data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 40
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 140
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.type is string && data.type in ['IN', 'OUT', 'ADJUST']
+        && data.quantity is number && data.quantity >= 0 && data.quantity <= 100000000
+        && data.unitCost is number && data.unitCost >= 0 && data.unitCost <= 100000000
+        && data.totalValue is number && data.totalValue >= 0 && data.totalValue <= 10000000000
+        && data.previousQty is number && data.previousQty >= 0 && data.previousQty <= 100000000
+        && data.newQty is number && data.newQty >= 0 && data.newQty <= 100000000
+        && data.note is string && data.note.size() <= 300
+        && data.recordedByUid is string && data.recordedByUid == request.auth.uid && isValidId(data.recordedByUid)
+        && data.recordedByName is string && data.recordedByName.size() >= 1 && data.recordedByName.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAppSettings(data) {
+      return data.keys().hasAll([
+          'companyName', 'alertRecipients', 'dailyReportEnabled',
+          'dailyReportTime', 'monthlyBudget', 'spreadsheetId',
+          'spreadsheetUrl', 'lastDailyReportDate', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'companyName', 'alertRecipients', 'dailyReportEnabled',
+          'dailyReportTime', 'monthlyBudget', 'spreadsheetId',
+          'spreadsheetUrl', 'lastDailyReportDate', 'updatedBy', 'updatedAt'
+        ])
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120
+        && isValidStringList(data.alertRecipients, 10)
+        && data.dailyReportEnabled is bool
+        && data.dailyReportTime is string && data.dailyReportTime.size() == 5 && data.dailyReportTime.matches('^([01]\\d|2[0-3]):[0-5]\\d$')
+        && data.monthlyBudget is number && data.monthlyBudget >= 0 && data.monthlyBudget <= 10000000000
+        && data.spreadsheetId is string && data.spreadsheetId.size() <= 128
+        && data.spreadsheetUrl is string && data.spreadsheetUrl.size() <= 300
+        && data.lastDailyReportDate is string && data.lastDailyReportDate.size() <= 20
+        && data.updatedBy is string && data.updatedBy.size() <= 120
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReportLog(data) {
+      return data.keys().hasAll([
+          'type', 'recipients', 'subject', 'summary',
+          'status', 'sentByUid', 'sentByName', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'type', 'recipients', 'subject', 'summary',
+          'status', 'sentByUid', 'sentByName', 'createdAt'
+        ])
+        && data.type is string && data.type in ['OUT_OF_STOCK_ALERT', 'LOW_STOCK_ALERT', 'DAILY_SUMMARY', 'SHEETS_SYNC']
+        && isValidStringList(data.recipients, 10)
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 200
+        && data.summary is string && data.summary.size() <= 500
+        && data.status is string && data.status in ['SENT', 'FAILED']
+        && data.sentByUid is string && data.sentByUid == request.auth.uid && isValidId(data.sentByUid)
+        && data.sentByName is string && data.sentByName.size() >= 1 && data.sentByName.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    // ---- Collection Rules ----
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && (
+            (userId == request.auth.uid && incoming().role == 'admin' && incoming().active == true)
+            || (userId != request.auth.uid && incoming().role != 'admin')
+          ))
+          || (
+            isOwner(userId)
+            && !isBootstrappedAdmin()
+            && incoming().active == true
+            && incoming().email == request.auth.token.email
+            && incoming().role == 'staff'
+            && (!('hasAppPassword' in incoming()) || incoming().hasAppPassword == false)
+          )
+        );
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'email', 'role', 'department', 'active', 'lastLoginAt', 'hasAppPassword', 'updatedAt'
+            ])
+            && (
+              (userId == request.auth.uid && incoming().role == 'admin' && incoming().active == true)
+              || (userId != request.auth.uid && incoming().role != 'admin')
+            )
+          )
+          || (isOwner(userId)
+            && incoming().email == existing().email
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'department', 'lastLoginAt', 'updatedAt'
+            ])
+            && (!('lastLoginAt' in incoming().diff(existing()).affectedKeys()) || incoming().lastLoginAt == request.time))
+        );
+
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+
+    // Salted SHA-256 hashes of StockPulse app access passwords (never plaintext)
+    match /userSecrets/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create, update: if isVerified()
+        && isValidId(userId)
+        && isAdmin()
+        && isValidUserSecret(incoming(), userId)
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Immutable login audit logs — Admin reads all; users append their own sign-in event
+    match /loginLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(logId)
+        && isValidLoginLog(incoming())
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // Products: Admin has full CRUD; Non-Admin active users can ONLY decrement quantity (withdraw/issue OUT)
+    match /products/{productId} {
+      allow get: if isValidId(productId) && isActiveMember();
+      allow list: if isActiveMember() && (resource.data.isActive == true || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'sku', 'name', 'category', 'unit', 'quantity', 'minStock',
+            'unitCost', 'supplier', 'location', 'isActive', 'updatedBy', 'updatedAt'
+          ]))
+          || (
+            isActiveMember()
+            && existing().isActive == true
+            && incoming().quantity <= existing().quantity
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'quantity', 'updatedBy', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    // Movements: Admin creates any type and reads all; Non-Admin can ONLY create OUT and read their own
+    match /movements/{movementId} {
+      allow get: if isValidId(movementId) && (isAdmin() || (isActiveMember() && existing().recordedByUid == request.auth.uid));
+      allow list: if isAdmin() || (isActiveMember() && resource.data.recordedByUid == request.auth.uid);
+
+      allow create: if isVerified()
+        && isValidId(movementId)
+        && isValidMovement(incoming())
+        && incoming().createdAt == request.time
+        && isActiveMember()
+        && (isAdmin() || incoming().type == 'OUT')
+        && exists(/databases/$(database)/documents/products/$(incoming().productId));
+
+      allow update: if false;
+      allow delete: if isValidId(movementId) && isAdmin();
+    }
+
+    // Settings: strictly Admin only
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(settingId)
+        && isValidAppSettings(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidId(settingId)
+        && isValidAppSettings(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'companyName', 'alertRecipients', 'dailyReportEnabled',
+          'dailyReportTime', 'monthlyBudget', 'spreadsheetId',
+          'spreadsheetUrl', 'lastDailyReportDate', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    // Report logs: strictly Admin only (plus own logs for fallback safety)
+    match /reportLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(logId)
+        && isValidReportLog(incoming())
+        && incoming().createdAt == request.time
+        && isAdmin();
+
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+  }
+}
